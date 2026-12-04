@@ -7,6 +7,10 @@ from PIL import Image
 RAIZ = Path(__file__).resolve().parent.parent
 ICONES = RAIZ / "assets" / "icones"
 LOGO = RAIZ / "assets" / "logo.png"
+BOTOES = ["carrinho", "doce", "bolsa_seta", "bolsa_entrada", "bolsa_saida", "lapis", "sincronizar"]
+STATUS_ICONES = {"Pendente": "circulo_amarelo", "Pago": "circulo_verde", "Recebido": "circulo_verde", "Vencida": "circulo_vermelho",
+                 "Entrada": "caixa_entrada", "Saída": "caixa_saida", "Repor": "alerta", "OK": "circulo_verde",
+                 "Suficiente": "circulo_verde", "Falta insumo": "circulo_vermelho"}
 NAV = ["inicio", "cadastros", "compras", "producao", "vendas", "estoque", "financeiro", "bi"]
 
 @functools.lru_cache(maxsize=None)
@@ -70,6 +74,20 @@ __ICONES__
 .stTabs [aria-selected="true"] {background: #F6E7D3;}
 h4 {color: #4E342E; margin-top: 0.4rem;}
 
+/* ---------- Títulos, alertas e botões com ícone ---------- */
+.titulo {display: flex; align-items: center; gap: 10px; margin: 0.7rem 0 0.5rem 0; font-size: 1.35rem; font-weight: 700; color: #4E342E;}
+.titulo img {height: 40px; width: auto;}
+.alerta {display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; margin: 6px 0; border: 1px solid; font-size: 0.98rem;}
+.alerta img {height: 30px; width: auto; flex: none;}
+.alerta.erro {background: #FDECEA; border-color: #F3B8B2; color: #7A1F1A;}
+.alerta.aviso {background: #FFF6DC; border-color: #F0D58A; color: #6B4A00;}
+.alerta.ok {background: #E9F5E7; border-color: #B7DDB0; color: #1F5C1A;}
+.alerta.info {background: #EEF4FB; border-color: #BFD5EE; color: #1F3F66;}
+.nota {display: flex; align-items: center; gap: 8px; color: #8D6E63; font-size: 0.88rem; margin-top: 0.7rem;}
+.nota img {height: 20px; width: auto;}
+[class*="st-key-ico_"] button {padding-left: 56px !important; background-repeat: no-repeat; background-position: 14px center; background-size: auto 28px;}
+__BOTOES__
+
 /* ---------- Abas com ícone ilustrado (as abas do Streamlit têm role="tab") ---------- */
 [class*="st-key-abas_"] [role="tab"] {display: inline-flex; align-items: center; gap: 8px;
     height: auto; padding: 6px 18px 6px 10px;}
@@ -93,7 +111,8 @@ h4 {color: #4E342E; margin-top: 0.4rem;}
 def aplicar():
     regras = "\n".join(
         f'.st-key-nav_{n} button {{background-image: url("{icone_uri(n, 80)}");}}' for n in NAV)
-    st.markdown(CSS.replace("__ICONES__", regras), unsafe_allow_html=True)
+    botoes = "\n".join(f'[class*="st-key-ico_{n}"] button {{background-image: url("{icone_uri(n, 64)}");}}' for n in BOTOES)
+    st.markdown(CSS.replace("__ICONES__", regras).replace("__BOTOES__", botoes), unsafe_allow_html=True)
 
 def abas(chave, itens):
     """st.tabs com ícone ilustrado em cada aba. itens = [(nome_do_icone, rótulo)]."""
@@ -104,6 +123,17 @@ def abas(chave, itens):
     st.markdown(f"<style>{regras}</style>", unsafe_allow_html=True)
     with st.container(key=f"abas_{chave}"):
         return st.tabs([r for _, r in itens])
+
+def titulo(icone, texto):
+    """Título de seção com ícone ilustrado (no lugar de emoji)."""
+    st.markdown(f'<div class="titulo"><img src="{icone_uri(icone, 80)}"><span>{texto}</span></div>', unsafe_allow_html=True)
+
+def alerta(tipo, texto, icone):
+    """Aviso colorido com ícone ilustrado. tipo: erro | aviso | ok | info."""
+    st.markdown(f'<div class="alerta {tipo}"><img src="{icone_uri(icone, 64)}"><span>{texto}</span></div>', unsafe_allow_html=True)
+
+def nota(icone, texto):
+    st.markdown(f'<div class="nota"><img src="{icone_uri(icone, 40)}"><span>{texto}</span></div>', unsafe_allow_html=True)
 
 def icone_html(nome, altura=58):
     return f'<div class="icone-card"><img src="{icone_uri(nome, 96)}" style="height:{altura}px"></div>'

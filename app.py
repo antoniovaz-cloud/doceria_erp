@@ -40,7 +40,7 @@ with st.sidebar:
             st.button(TELAS[c][1], key=f"nav_{c}", on_click=_ir, args=(c,), width="stretch",
                       type="primary" if c == atual else "secondary")
     st.divider()
-    st.caption(f"👤 {usuario}")
+    st.caption(usuario)
     st.button("Sair", key="sair", on_click=st.logout, width="stretch")
 
 modulo, titulo, subtitulo = TELAS[atual]

@@ -21,6 +21,7 @@ O sistema registra o dia a dia da doceria: compra de ingredientes, produção do
 12. [Limitações e próximos passos](#12-limitações-e-próximos-passos)
 13. [Rotina anti-suspensão do banco (GitHub Actions)](#13-rotina-anti-suspensão-do-banco-github-actions)
 14. [População do banco de dados (carga inicial)](#14-população-do-banco-de-dados-carga-inicial)
+15. [Publicação: GitHub, Streamlit e GitHub Actions](#15-publicação-github-streamlit-e-github-actions)
 
 ---
 
@@ -156,8 +157,10 @@ alfajor_da_dimi_erp/
 │   └── icones/                 # 23 ícones ilustrados (menu, abas e cartões do BI), um PNG transparente por nome
 ├── scripts/
 │   ├── keepalive.py            # Rotina anti-suspensão do Supabase
-│   └── popular_banco.py        # Carga inicial: simula meses de operação pelas regras do sistema
-├── .github/workflows/keepalive.yml   # Agendamento diário da rotina (GitHub Actions)
+│   ├── popular_banco.py        # Carga inicial: simula meses de operação pelas regras do sistema
+│   └── acordar_app.py          # Visita o app para evitar a hibernação do Streamlit Community Cloud
+├── .github/workflows/keepalive.yml   # Mantém o banco do Supabase ativo (diário)
+├── .github/workflows/acordar-app.yml # Mantém o app do Streamlit acordado (a cada 8 horas)
 ├── core/
 │   ├── db.py                   # Pool de conexões reutilizadas, transações, cache de leituras e DataFrame
 │   └── auth.py                 # Login com Google e lista de e-mails autorizados
@@ -303,7 +306,7 @@ No plano gratuito, o Supabase pode **pausar o projeto após cerca de 7 dias sem 
 ### Limitações
 - O GitHub **desativa workflows agendados em repositórios públicos sem nenhuma atividade por 60 dias**. Como o semestre é mais curto e o projeto recebe commits, isso é improvável; se acontecer, basta clicar em *Enable workflow* na aba Actions.
 - O horário do agendamento pode atrasar alguns minutos em horários de pico. A execução diária deixa grande folga em relação ao limite de 7 dias do Supabase.
-- Esta rotina mantém o **banco** ativo. O aplicativo no Streamlit Community Cloud pode "dormir" por falta de acessos e acorda ao ser aberto (basta clicar em reativar).
+- Esta rotina mantém o **banco** ativo. O aplicativo no Streamlit Community Cloud hiberna após 12 horas sem acessos; a seção 15 explica a rotina que o mantém acordado.
 
 ---
 
@@ -382,6 +385,58 @@ Toda venda tem conta a receber; total da venda = soma dos itens; conta a receber
 
 ### Limitações
 Os padrões de demanda, sazonalidade e inadimplência são hipóteses do modelo, e não dados observados. Os resultados da 2ª VA devem ser lidos como análise de um negócio simulado. Os dados de uso real só aparecerão depois da entrega.
+
+---
+
+## 15. Publicação: GitHub, Streamlit e GitHub Actions
+
+Há **duas hibernações diferentes**, e cada uma tem a sua rotina:
+
+| O que hiberna | Quando | Rotina que resolve |
+|---|---|---|
+| **Banco** (Supabase, plano gratuito) | Após cerca de 7 dias sem atividade | `keepalive.yml`: grava no banco todos os dias |
+| **Aplicativo** (Streamlit Community Cloud) | Após 12 horas sem nenhum acesso | `acordar-app.yml`: visita o app a cada 8 horas |
+
+### 15.1 Enviar o código para o GitHub
+1. Instale o Git: no **macOS**, rode `git --version` (se faltar, ele oferece instalar as ferramentas de linha de comando); no **Windows**, baixe em git-scm.com.
+2. Crie um repositório **vazio** em github.com (*New repository*, sem README). Pode ser público ou privado.
+3. Na pasta do projeto:
+```
+git config --global user.name "Seu Nome"
+git config --global user.email "seu@email.com"
+git init
+git add .
+git status
+```
+No `git status`, confirme que **`secrets.toml` não aparece** (ele está no `.gitignore`).
+```
+git commit -m "ERP Alfajor da Dimi - 1a VA"
+git branch -M main
+git remote add origin https://github.com/SEU-USUARIO/NOME-DO-REPO.git
+git push -u origin main
+```
+O GitHub abre uma janela de login no navegador (ou pede um *Personal Access Token* no lugar da senha). Para atualizar depois: `git add .`, `git commit -m "mensagem"` e `git push`; o Streamlit atualiza o app sozinho.
+
+### 15.2 Publicar no Streamlit Community Cloud
+1. Acesse share.streamlit.io, entre com o GitHub e clique em **Create app**.
+2. Escolha o repositório, o branch `main` e o arquivo principal `app.py`. Em *Advanced settings*, escolha o Python 3.12 e defina o endereço (subdomínio) do app.
+3. No campo **Secrets**, cole o conteúdo do seu `secrets.toml` (`[db]`, `[auth]`, `[auth.google]` e `[acesso]`), trocando `redirect_uri` por `https://SEU-APP.streamlit.app/oauth2callback`.
+4. No Google Cloud, adicione essa mesma URI aos redirecionamentos do cliente OAuth e cadastre os e-mails autorizados (inclusive o do professor) como usuários de teste, ou publique o app.
+5. Clique em **Deploy** e aguarde a instalação das dependências.
+
+### 15.3 Ativar o GitHub Actions
+Os dois fluxos já estão na pasta `.github/workflows/` e passam a valer assim que o código chega ao GitHub.
+1. **Banco:** em *Settings → Secrets and variables → Actions → aba Secrets → New repository secret*, crie `DATABASE_URL` com a connection string do **Session pooler** do Supabase.
+2. **App:** na mesma tela, abra a aba **Variables → New repository variable** e crie `APP_URL` com o endereço do app (ex.: `https://meu-app.streamlit.app`). É uma variável, e não um segredo, porque o endereço é público.
+3. Abra a aba **Actions**. Se o GitHub pedir, clique em *I understand my workflows, enable them*.
+4. Rode cada fluxo uma vez, em *Manter banco Supabase ativo → Run workflow* e em *Manter app Streamlit acordado → Run workflow*. Os dois devem terminar em verde: o primeiro mostra `OK: banco ativo` e o segundo `O app já estava acordado` (ou `botão de reativação clicado`, se ele estava dormindo).
+5. A partir daí, os fluxos rodam sozinhos: o do banco todos os dias, e o do app a cada 8 horas.
+
+### 15.4 Limitações
+- O GitHub **desativa fluxos agendados em repositórios públicos sem atividade por 60 dias**. Se acontecer, clique em *Enable workflow* na aba Actions.
+- O horário dos agendamentos pode atrasar alguns minutos. Um app que dormir por algum motivo volta a qualquer momento com *"Yes, get this app back up!"*, e qualquer pessoa com acesso ao app pode clicar.
+- A rotina do app só visita a tela de login, o que já conta como acesso, mas não faz login nem altera dados.
+- Se o fluxo do app falhar, o GitHub avisa por e-mail. Para desativá-lo, remova a variável `APP_URL` (o fluxo passa a não fazer nada).
 
 ---
 

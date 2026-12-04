@@ -17,12 +17,13 @@ def render(usuario):
         with aba:
             d = repo.listar(tabela)
             mostrar(situacao_conta(d) if not d.empty else d, moeda_=["valor"], data=["vencimento"],
-                    dt=["recebido_em", "pago_em"], rotulos=ROTULOS)
+                    dt=["recebido_em", "pago_em"], rotulos=ROTULOS, icones=["status"])
             pend = d[d.status == "pendente"] if not d.empty else d
             if not pend.empty:
                 with st.container(border=True):
                     c = st.columns([2, 1])
                     i = int(c[0].selectbox("Conta pendente (nº)", pend["id"], key=tabela))
                     c[1].write("")
-                    if c[1].button(f"Dar baixa ({rotulo})", key="b" + tabela, type="primary", width="stretch"):
+                    if c[1].button(f"Dar baixa ({rotulo})", key=("ico_bolsa_entrada_" if tabela == "conta_receber" else "ico_bolsa_saida_") + tabela,
+                                   type="primary", width="stretch"):
                         exe(svc.dar_baixa, tabela, i)

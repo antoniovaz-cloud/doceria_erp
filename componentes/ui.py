@@ -2,22 +2,21 @@
 from datetime import date
 from decimal import Decimal
 import pandas as pd, streamlit as st
-from componentes.tema import moeda
+from componentes.tema import STATUS_ICONES, alerta, icone_uri, moeda, titulo
 from core.db import limpar_cache
 from repositorios import cadastros as repo
 from servicos import cadastros as svc
 
 TZ = "America/Recife"
-SELOS = {"pendente": "🟡 Pendente", "pago": "🟢 Pago", "recebido": "🟢 Recebido",
-         "entrada": "⬆️ Entrada", "saida": "⬇️ Saída"}
+SELOS = {"pendente": "Pendente", "pago": "Pago", "recebido": "Recebido", "entrada": "Entrada", "saida": "Saída"}
 
 def exe(fn, *a):
     """Executa uma operação; mostra o erro de negócio ou confirma e recarrega a tela."""
     try: fn(*a)
     except Exception as e:
-        st.error(f"⚠️ {e}"); return
+        alerta("erro", str(e), "alerta"); return
     limpar_cache()                       # dados mudaram: descarta as leituras em cache
-    st.toast("Operação registrada ✅"); st.rerun()
+    st.toast("Operação registrada com sucesso"); st.rerun()
 
 def nomes(d): return d.set_index("id")["nome"]
 
@@ -34,7 +33,7 @@ def selos(d, colunas):
 def situacao_conta(d):
     """Status da conta com destaque para vencidas."""
     d, hoje = d.copy(), date.today()
-    d["status"] = d.apply(lambda r: "🔴 Vencida" if r["status"] == "pendente" and r["vencimento"] < hoje
+    d["status"] = d.apply(lambda r: "Vencida" if r["status"] == "pendente" and r["vencimento"] < hoje
                           else SELOS.get(r["status"], r["status"]), axis=1)
     return d
 
@@ -44,7 +43,7 @@ def fmt_num(v):
     if float(v).is_integer(): return f"{int(v):,}".replace(",", ".")
     return f"{v:,.3f}".rstrip("0").replace(",", "X").replace(".", ",").replace("X", ".")
 
-def mostrar(d, moeda_=(), data=(), dt=(), rotulos=None, ocultar=(), vazio="Nenhum registro ainda."):
+def mostrar(d, moeda_=(), data=(), dt=(), rotulos=None, ocultar=(), vazio="Nenhum registro ainda.", icones=()):
     """Tabela formatada em pt-BR: moeda, datas (fuso de Recife) e títulos de coluna legíveis."""
     if d is None or d.empty:
         st.info(vazio); return
@@ -60,6 +59,11 @@ def mostrar(d, moeda_=(), data=(), dt=(), rotulos=None, ocultar=(), vazio="Nenhu
             d[c] = d[c].map(lambda v: "" if pd.isna(v) else moeda(v)); cfg[c] = st.column_config.TextColumn(nome)
         elif c in dt or c in data: cfg[c] = st.column_config.TextColumn(nome)
         else: cfg[c] = st.column_config.Column(nome)
+    for c in icones:                        # coluna extra, ao lado do texto, com o ícone ilustrado do status
+        if c in d.columns:
+            nome_ic = f"_ic_{c}"
+            d.insert(d.columns.get_loc(c), nome_ic, d[c].map(lambda v: icone_uri(STATUS_ICONES[v], 40) if v in STATUS_ICONES else None))
+            cfg[nome_ic] = st.column_config.ImageColumn(" ", width="small")
     st.dataframe(d, column_config=cfg, hide_index=True, width="stretch")
 
 def crud(tabela, campos):
@@ -81,15 +85,15 @@ def crud(tabela, campos):
 
     c1, c2 = st.columns(2)
     with c1, st.container(border=True):
-        st.markdown("#### ➕ Novo registro"); v = form("n")
+        titulo("pergaminho", "Novo registro"); v = form("n")
         if st.button("Salvar", key=f"s{tabela}", type="primary", width="stretch"): exe(svc.criar, tabela, v)
     with c2, st.container(border=True):
-        st.markdown("#### ✏️ Editar ou remover")
+        titulo("lapis", "Editar ou remover")
         if d.empty: st.caption("Nada para editar ainda."); return
         sel = int(st.selectbox("Registro", d["id"], format_func=lambda i: f"{i} · {nomes(d)[i]}", key=f"r{tabela}"))
         v = form(f"e{sel}", d[d.id == sel].iloc[0].to_dict())
         b1, b2 = st.columns(2)
-        if b1.button("Atualizar", key=f"u{tabela}", width="stretch"): exe(svc.editar, tabela, sel, v)
+        if b1.button("Atualizar", key=f"ico_lapis_{tabela}", width="stretch"): exe(svc.editar, tabela, sel, v)
         if b2.button("Remover", key=f"d{tabela}", width="stretch"): exe(svc.remover, tabela, sel)
 
 def carrinho(chave, itens, usa_preco_cadastro=False):
@@ -103,7 +107,7 @@ def carrinho(chave, itens, usa_preco_cadastro=False):
     else:
         p = c[2].number_input("Custo unit.", 0.0, step=0.5, key=chave + "p")
     c[3].write("")
-    if c[3].button("➕ Adicionar", key=chave + "a") and q > 0:
+    if c[3].button("Adicionar", key=chave + "a") and q > 0:
         cart.append((int(i), q, p)); st.rerun()
     if cart:
         t = pd.DataFrame(cart, columns=["id", "qtd", "unit"])
@@ -112,5 +116,5 @@ def carrinho(chave, itens, usa_preco_cadastro=False):
                 rotulos={"item": "Item", "qtd": "Qtd", "unit": "Valor unit.", "subtotal": "Subtotal"})
         k1, k2 = st.columns([3, 1])
         k1.metric("Total", moeda(t.subtotal.sum()))
-        if k2.button("🗑️ Limpar", key=chave + "l", width="stretch"): limpar(chave); st.rerun()
+        if k2.button("Limpar", key=chave + "l", width="stretch"): limpar(chave); st.rerun()
     return cart
