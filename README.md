@@ -2,7 +2,7 @@
 
 Sistema de gestão (ERP) em escala reduzida para uma pequena doceria, desenvolvido como **1ª VA** do projeto prático da disciplina *Sistemas de Informação e Tecnologias* (UFAPE, Ciência da Computação, 2026.2).
 
-O sistema registra o dia a dia da doceria — compra de ingredientes, produção dos doces, vendas, estoque e financeiro — e guarda tudo em um banco relacional com histórico e data/hora. Esses dados serão a base do dashboard de Business Intelligence da **2ª VA**.
+O sistema registra o dia a dia da doceria — compra de ingredientes, produção dos doces, vendas, estoque, financeiro e guarda tudo em um banco relacional com histórico e data/hora. Esses dados serão a base do dashboard de Business Intelligence da **2ª VA**.
 
 ---
 
