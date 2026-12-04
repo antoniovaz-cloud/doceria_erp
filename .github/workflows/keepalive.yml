@@ -1,0 +1,29 @@
+name: Manter banco Supabase ativo
+
+on:
+  schedule:
+    - cron: "0 8 * * *"        # todos os dias às 08:00 UTC (05:00 em Recife)
+  workflow_dispatch:            # permite rodar manualmente em Actions > Run workflow
+  push:
+    paths:                      # testa a rotina sempre que ela for alterada
+      - ".github/workflows/keepalive.yml"
+      - "scripts/keepalive.py"
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependência
+        run: pip install psycopg2-binary
+      - name: Acessar o banco de dados
+        run: python scripts/keepalive.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
